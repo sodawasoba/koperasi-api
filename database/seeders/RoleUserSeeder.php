@@ -20,7 +20,7 @@ class RoleUserSeeder extends Seeder
 
             $user->forceFill([
                 'name' => ucwords(str_replace('_', ' ', $role)),
-                'password' => Hash::make('ganti-password-ini'),
+                'password' => Hash::make(env('SEED_PASSWORD') ?: throw new \RuntimeException('SEED_PASSWORD belum diisi')),
                 'role' => $role,
                 'is_active' => true,
             ])->save();
