@@ -1,0 +1,48 @@
+<?php
+
+use App\Http\Controllers\AuthController;
+use App\Http\Controllers\MemberController;
+use App\Http\Controllers\ReceiptSettingController;
+use App\Http\Controllers\ReportController;
+use App\Http\Controllers\SaleController;
+use App\Http\Controllers\ProductController;
+use App\Http\Controllers\StockInController;
+use App\Http\Controllers\SupplierController;
+use App\Http\Controllers\UserController;
+use App\Http\Middleware\RequireRole;
+use Illuminate\Support\Facades\Route;
+
+Route::post('/login', [AuthController::class, 'login'])->middleware('throttle:5,1');
+
+Route::middleware('auth:sanctum')->group(function () {
+    Route::get('/me', [AuthController::class, 'me']);
+    Route::post('/logout', [AuthController::class, 'logout']);
+
+    Route::middleware(RequireRole::class.':manager,kasir')->group(function () {
+        Route::get('/sales/options', [SaleController::class, 'options']);
+        Route::post('/sales', [SaleController::class, 'store']);
+        Route::get('/sales/{sale}/receipt', [SaleController::class, 'receipt']);
+        Route::get('/receipt-settings', [ReceiptSettingController::class, 'show']);
+    });
+
+    Route::middleware(RequireRole::class.':manager')->group(function () {
+        Route::get('/products', [ProductController::class, 'index']);
+        Route::post('/products', [ProductController::class, 'store']);
+        Route::put('/products/{product}', [ProductController::class, 'update']);
+        Route::get('/members', [MemberController::class, 'index']);
+        Route::post('/members', [MemberController::class, 'store']);
+        Route::get('/members/{member}/sales', [SaleController::class, 'member']);
+        Route::put('/sales/{sale}/allocations', [SaleController::class, 'allocate']);
+        Route::get('/stock-ins', [StockInController::class, 'index']);
+        Route::post('/stock-ins', [StockInController::class, 'store']);
+        Route::put('/receipt-settings', [ReceiptSettingController::class, 'update']);
+        Route::get('/reports', ReportController::class);
+        Route::get('/users', [UserController::class, 'index']);
+        Route::post('/users', [UserController::class, 'store']);
+        Route::put('/users/{user}', [UserController::class, 'update']);
+        Route::get('/suppliers', [SupplierController::class, 'index']);
+        Route::get('/suppliers/{supplier}', [SupplierController::class, 'show']);
+        Route::put('/suppliers/{supplier}', [SupplierController::class, 'update']);
+        Route::post('/suppliers', [StockInController::class, 'storeSupplier']);
+    });
+});

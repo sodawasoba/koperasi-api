@@ -1,0 +1,86 @@
+<?php
+
+namespace App\Http\Controllers;
+
+use App\Models\Product;
+use App\Models\StockIn;
+use App\Models\Supplier;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
+
+class StockInController extends Controller
+{
+    public function index()
+    {
+        return [
+            'suppliers' => Supplier::where('is_active', true)->orderBy('name')->get(),
+            'products' => Product::with('units')->orderBy('name')->get(['id', 'name', 'unit']),
+            'stock_ins' => StockIn::with('product:id,name,unit', 'supplier:id,name')->latest('id')->limit(100)->get(),
+        ];
+    }
+
+    public function storeSupplier(Request $request)
+    {
+        return Supplier::create($request->validate([
+            'name' => ['required', 'string', 'max:255', 'unique:suppliers,name'],
+            'phone' => ['nullable', 'string', 'max:20'],
+            'address' => ['nullable', 'string', 'max:1000'],
+        ]));
+    }
+
+    public function store(Request $request)
+    {
+        $data = $request->validate([
+            'supplier_id' => ['required', 'exists:suppliers,id,is_active,1'],
+            'product_id' => ['nullable', 'exists:products,id'],
+            'name' => ['required_without:product_id', 'nullable', 'string', 'max:255', 'unique:products,name'],
+            'unit' => ['required_without:product_id', 'nullable', 'string', 'max:20'],
+            'entry_unit' => ['nullable', 'string', 'max:20'],
+            'qty' => ['required', 'numeric', 'gt:0', 'max:999999999'],
+            'buy_price' => ['required', 'numeric', 'gt:0', 'max:999999999999'],
+            'date' => ['required', 'date'],
+        ]);
+
+        return DB::transaction(function () use ($data, $request) {
+            $product = ! empty($data['product_id'])
+                ? Product::lockForUpdate()->findOrFail($data['product_id'])
+                : Product::create(['sku' => 'BHN-'.strtoupper(Str::random(6)), 'name' => $data['name'], 'unit' => $data['unit']]);
+
+            $unit = $data['entry_unit'] ?? $product->unit;
+            $factor = $product->factorOf($unit);
+            $qty = round((float) $data['qty'] * $factor, 3);
+            $value = (float) $data['qty'] * (float) $data['buy_price'];
+
+            $oldQty = (float) $product->stock;
+            $newQty = $oldQty + $qty;
+
+            // HPP rata-rata bergerak
+            $product->avg_cost = round(($oldQty * (float) $product->avg_cost + $value) / $newQty, 2);
+            $product->stock = $newQty;
+            $product->save();
+
+            $stockIn = StockIn::create([
+                ...collect($data)->only('supplier_id', 'date')->all(),
+                'qty' => $qty,
+                'buy_price' => round($value / $qty, 2),
+                'product_id' => $product->id,
+                'user_id' => $request->user()->id,
+            ]);
+
+            DB::table('stock_movements')->insert([
+                'product_id' => $product->id,
+                'user_id' => $request->user()->id,
+                'type' => 'masuk',
+                'qty' => $qty,
+                'stock_after' => $newQty,
+                'reference_type' => StockIn::class,
+                'reference_id' => $stockIn->id,
+                'created_at' => now(),
+                'updated_at' => now(),
+            ]);
+
+            return $stockIn;
+        });
+    }
+}
