@@ -43,8 +43,12 @@ class StockInController extends Controller
             'entry_unit' => ['nullable', 'string', 'max:20'],
             'qty' => ['required', 'numeric', 'gt:0', 'max:999999999'],
             'buy_price' => ['required', 'numeric', 'gt:0', 'max:999999999999'],
+            'new_sell_price' => ['nullable', 'numeric', 'gt:0', 'max:999999999999'],
             'date' => ['required', 'date'],
         ]);
+
+        // Hanya manager yang boleh mengubah harga jual
+        abort_if(! empty($data['new_sell_price']) && $request->user()->role !== 'manager', 403, 'Hanya manager yang boleh mengubah harga jual.');
 
         return DB::transaction(function () use ($data, $request) {
             $product = ! empty($data['product_id'])
@@ -62,6 +66,9 @@ class StockInController extends Controller
             // HPP rata-rata bergerak
             $product->avg_cost = round(($oldQty * (float) $product->avg_cost + $value) / $newQty, 2);
             $product->stock = $newQty;
+            if (! empty($data['new_sell_price'])) {
+                $product->sell_price = $data['new_sell_price'];
+            }
             $product->save();
 
             $stockIn = StockIn::create([
