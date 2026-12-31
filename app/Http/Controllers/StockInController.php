@@ -47,7 +47,13 @@ class StockInController extends Controller
             'buy_price' => ['required', 'numeric', 'gt:0', 'max:999999999999'],
             'new_sell_price' => ['nullable', 'numeric', 'gt:0', 'max:999999999999'],
             'date' => ['required', 'date'],
+            // Produk baru yang dibeli dalam satuan besar, misalnya ton, dan dijual juga per kg
+            'big_unit' => ['nullable', 'array', 'prohibits:product_id'],
+            'big_unit.name' => ['required_with:big_unit', 'string', 'max:20', 'different:unit'],
+            'big_unit.factor' => ['required_with:big_unit', 'numeric', 'gt:1', 'max:999999999'],
+            'big_unit.sell_price' => ['required_with:big_unit', 'numeric', 'gt:0', 'max:999999999999'],
         ]);
+        abort_if(! empty($data['big_unit']) && $request->user()->role !== 'manager', 403, 'Hanya manager yang boleh mengubah harga jual.');
 
         // Hanya manager yang boleh mengubah harga jual
         abort_if(! empty($data['new_sell_price']) && $request->user()->role !== 'manager', 403, 'Hanya manager yang boleh mengubah harga jual.');
@@ -56,6 +62,11 @@ class StockInController extends Controller
             $product = ! empty($data['product_id'])
                 ? Product::lockForUpdate()->findOrFail($data['product_id'])
                 : Product::create(['sku' => 'PRD-'.strtoupper(Str::random(6)), 'name' => $data['name'], 'brand' => $data['brand'] ?? '', 'unit' => $data['unit']]);
+
+            if (! empty($data['big_unit'])) {
+                $product->units()->create($data['big_unit']);
+                $data['entry_unit'] = $data['big_unit']['name'];
+            }
 
             $unit = $data['entry_unit'] ?? $product->unit;
             $factor = $product->factorOf($unit);
