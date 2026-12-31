@@ -28,7 +28,7 @@ class StockInController extends Controller
     public function storeSupplier(Request $request)
     {
         return Supplier::create($request->validate([
-            'name' => ['required', 'string', 'max:255', 'unique:suppliers,name'],
+            'name' => ['required', 'string', 'max:255', Rule::unique('suppliers')->where('branch_id', $request->user()->activeBranchId())],
             'phone' => ['nullable', 'string', 'max:20'],
             'address' => ['nullable', 'string', 'max:1000'],
         ]));
@@ -37,9 +37,9 @@ class StockInController extends Controller
     public function store(Request $request)
     {
         $data = $request->validate([
-            'supplier_id' => ['required', 'exists:suppliers,id,is_active,1'],
-            'product_id' => ['nullable', 'exists:products,id'],
-            'name' => ['required_without:product_id', 'nullable', 'string', 'max:255', Rule::when(empty($request->product_id), Rule::unique('products')->where('brand', (string) $request->brand))],
+            'supplier_id' => ['required', Rule::exists('suppliers', 'id')->where('is_active', 1)->where('branch_id', $request->user()->activeBranchId())],
+            'product_id' => ['nullable', Rule::exists('products', 'id')->where('branch_id', $request->user()->activeBranchId())],
+            'name' => ['required_without:product_id', 'nullable', 'string', 'max:255', Rule::when(empty($request->product_id), Rule::unique('products')->where('brand', (string) $request->brand)->where('branch_id', $request->user()->activeBranchId()))],
             'brand' => ['nullable', 'string', 'max:100'],
             'unit' => ['required_without:product_id', 'nullable', 'string', 'max:20'],
             'entry_unit' => ['nullable', 'string', 'max:20'],

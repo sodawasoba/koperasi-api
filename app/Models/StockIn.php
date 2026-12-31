@@ -6,6 +6,8 @@ use Illuminate\Database\Eloquent\Model;
 
 class StockIn extends Model
 {
+    use BelongsToBranch;
+
     protected $fillable = ['product_id', 'supplier_id', 'user_id', 'qty', 'buy_price', 'date'];
 
     public function product()

@@ -18,19 +18,20 @@ class AuthController extends Controller
 
         $user = User::where('email', $data['email'])->first();
 
-        if (! $user || ! Hash::check($data['password'], $user->password) || ! $user->is_active) {
+        if (! $user || ! Hash::check($data['password'], $user->password) || ! $user->is_active
+            || ($user->role !== 'super_admin' && ! \App\Models\Branch::whereKey($user->branch_id)->where('is_active', true)->exists())) {
             throw ValidationException::withMessages(['email' => 'Email atau password salah.']);
         }
 
         return [
             'token' => $user->createToken('web')->plainTextToken,
-            'user' => $user->only('id', 'name', 'email', 'role'),
+            'user' => $user->profile(),
         ];
     }
 
     public function me(Request $request)
     {
-        return $request->user()->only('id', 'name', 'email', 'role');
+        return $request->user()->profile();
     }
 
     public function password(Request $request)

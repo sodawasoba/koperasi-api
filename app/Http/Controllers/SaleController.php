@@ -21,10 +21,10 @@ class SaleController extends Controller
     public function store(Request $request)
     {
         $data = $request->validate([
-            'member_id' => ['required', 'exists:members,id'],
+            'member_id' => ['required', \Illuminate\Validation\Rule::exists('members', 'id')->where('branch_id', $request->user()->activeBranchId())],
             'paid' => ['nullable', 'numeric', 'min:0'],
             'items' => ['required', 'array', 'min:1'],
-            'items.*.product_id' => ['required', 'distinct', 'exists:products,id'],
+            'items.*.product_id' => ['required', 'distinct', \Illuminate\Validation\Rule::exists('products', 'id')->where('branch_id', $request->user()->activeBranchId())],
             'items.*.unit' => ['nullable', 'string', 'max:20'],
             'items.*.qty' => ['required', 'numeric', 'gt:0'],
         ]);

@@ -33,7 +33,7 @@ class ProductController extends Controller
 
         $data = $request->validate([
             'sku' => ['required', 'string', 'max:50', Rule::unique('products')->ignore($product->id)],
-            'name' => ['required', 'string', 'max:255', Rule::unique('products')->where('brand', (string) $request->brand)->ignore($product->id)],
+            'name' => ['required', 'string', 'max:255', Rule::unique('products')->where('brand', (string) $request->brand)->where('branch_id', $request->user()->activeBranchId())->ignore($product->id)],
             'brand' => ['nullable', 'string', 'max:100'],
             'unit' => ['required', 'string', 'max:20'],
             'sell_price' => $money,

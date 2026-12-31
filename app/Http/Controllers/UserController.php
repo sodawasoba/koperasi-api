@@ -13,7 +13,7 @@ class UserController extends Controller
 
     public function index()
     {
-        return User::orderBy('name')->get(self::FIELDS);
+        return User::where('branch_id', request()->user()->activeBranchId() ?? 0)->orderBy('name')->get(self::FIELDS);
     }
 
     public function store(Request $request)
@@ -28,11 +28,20 @@ class UserController extends Controller
 
     private function save(Request $request, User $user)
     {
+        $actor = $request->user();
+        $isSuper = $actor->role === 'super_admin';
+        $branch = $actor->activeBranchId();
+        abort_unless($branch, 422, 'Pilih cabang dulu.');
+        abort_if($user->exists && $user->branch_id !== $branch, 404);
+        // Akun manager hanya diatur super admin (manager boleh mengubah datanya sendiri)
+        abort_if(! $isSuper && $user->exists && $user->role === 'manager' && ! $user->is($actor), 403, 'Akses ditolak.');
+        $roles = $isSuper ? 'manager,kasir,kepala_gudang' : ($user->is($actor) ? 'manager' : 'kasir,kepala_gudang');
+
         $data = $request->validate([
             'name' => ['required', 'string', 'max:255'],
             'email' => ['required', 'email', 'max:255', Rule::unique('users')->ignore($user->id)],
             'password' => [$user->exists ? 'nullable' : 'required', 'string', 'min:8'],
-            'role' => ['required', 'in:manager,kasir,kepala_gudang'],
+            'role' => ['required', "in:$roles"],
             'is_active' => ['required', 'boolean'],
         ]);
 
@@ -46,7 +55,7 @@ class UserController extends Controller
             unset($data['password']);
         }
 
-        $user->forceFill($data)->save();
+        $user->forceFill($data + ['branch_id' => $branch])->save();
 
         // Sesi lama diputus jika akun dinonaktifkan atau password diganti
         if (! $user->is($request->user()) && (! $data['is_active'] || isset($data['password']))) {

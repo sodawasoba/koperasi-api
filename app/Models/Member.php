@@ -6,6 +6,8 @@ use Illuminate\Database\Eloquent\Model;
 
 class Member extends Model
 {
+    use BelongsToBranch;
+
     protected $fillable = ['code', 'name', 'nik', 'phone', 'address', 'email', 'is_active'];
 
     protected $hidden = ['nik', 'nik_hash'];

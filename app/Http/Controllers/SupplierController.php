@@ -17,7 +17,7 @@ class SupplierController extends Controller
     public function update(Request $request, Supplier $supplier)
     {
         $supplier->update($request->validate([
-            'name' => ['required', 'string', 'max:255', Rule::unique('suppliers')->ignore($supplier->id)],
+            'name' => ['required', 'string', 'max:255', Rule::unique('suppliers')->where('branch_id', $request->user()->activeBranchId())->ignore($supplier->id)],
             'phone' => ['nullable', 'string', 'max:20'],
             'address' => ['nullable', 'string', 'max:1000'],
             'is_active' => ['required', 'boolean'],

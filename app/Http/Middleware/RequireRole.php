@@ -11,7 +11,7 @@ class RequireRole
     {
         $user = $request->user();
 
-        abort_unless($user && $user->is_active && in_array($user->role, $roles, true), 403, 'Akses ditolak.');
+        abort_unless($user && $user->is_active && ($user->role === 'super_admin' || in_array($user->role, $roles, true)), 403, 'Akses ditolak.');
 
         return $next($request);
     }

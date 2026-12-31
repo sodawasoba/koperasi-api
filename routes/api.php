@@ -19,6 +19,12 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::post('/logout', [AuthController::class, 'logout']);
     Route::put('/password', [AuthController::class, 'password'])->middleware('throttle:5,1');
 
+    Route::middleware(RequireRole::class.':super_admin')->group(function () {
+        Route::get('/branches', [\App\Http\Controllers\BranchController::class, 'index']);
+        Route::post('/branches', [\App\Http\Controllers\BranchController::class, 'store']);
+        Route::put('/branches/{branch}', [\App\Http\Controllers\BranchController::class, 'update']);
+    });
+
     Route::middleware(RequireRole::class.':manager,kasir')->group(function () {
         Route::get('/sales/options', [SaleController::class, 'options']);
         Route::post('/sales', [SaleController::class, 'store']);

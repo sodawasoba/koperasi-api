@@ -9,7 +9,7 @@ class ReceiptSettingController extends Controller
 {
     public function show()
     {
-        $row = DB::table('receipt_settings')->where('id', 1)->first();
+        $row = DB::table('receipt_settings')->where('branch_id', request()->user()->activeBranchId())->first();
 
         return [
             'header' => $row->header ?? "KOPERASI PRODUSEN\nAlamat koperasi",
@@ -28,7 +28,10 @@ class ReceiptSettingController extends Controller
         $data['header'] ??= '';
         $data['footer'] ??= '';
 
-        DB::table('receipt_settings')->updateOrInsert(['id' => 1], $data + ['updated_at' => now()]);
+        $branch = $request->user()->activeBranchId();
+        abort_unless($branch, 422, 'Pilih cabang dulu.');
+
+        DB::table('receipt_settings')->updateOrInsert(['branch_id' => $branch], $data + ['updated_at' => now()]);
 
         return $this->show();
     }
