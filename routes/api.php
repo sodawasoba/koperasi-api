@@ -23,6 +23,13 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::get('/branches', [\App\Http\Controllers\BranchController::class, 'index']);
         Route::post('/branches', [\App\Http\Controllers\BranchController::class, 'store']);
         Route::put('/branches/{branch}', [\App\Http\Controllers\BranchController::class, 'update']);
+        Route::put('/cooperatives/{cooperative}', [\App\Http\Controllers\BranchController::class, 'renameCooperative']);
+    });
+
+    Route::middleware(RequireRole::class.':super_admin,manager')->group(function () {
+        Route::get('/users', [UserController::class, 'index']);
+        Route::post('/users', [UserController::class, 'store']);
+        Route::put('/users/{user}', [UserController::class, 'update']);
     });
 
     Route::middleware(RequireRole::class.':manager,kasir')->group(function () {
@@ -44,9 +51,6 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::post('/stock-ins', [StockInController::class, 'store']);
         Route::put('/receipt-settings', [ReceiptSettingController::class, 'update']);
         Route::get('/reports', ReportController::class);
-        Route::get('/users', [UserController::class, 'index']);
-        Route::post('/users', [UserController::class, 'store']);
-        Route::put('/users/{user}', [UserController::class, 'update']);
         Route::get('/suppliers', [SupplierController::class, 'index']);
         Route::get('/suppliers/{supplier}', [SupplierController::class, 'show']);
         Route::put('/suppliers/{supplier}', [SupplierController::class, 'update']);

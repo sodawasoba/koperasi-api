@@ -9,11 +9,18 @@ use Illuminate\Validation\ValidationException;
 
 class UserController extends Controller
 {
-    private const FIELDS = ['id', 'name', 'email', 'role', 'is_active'];
+    private const FIELDS = ['id', 'name', 'email', 'role', 'is_active', 'branch_id'];
 
     public function index()
     {
-        return User::where('branch_id', request()->user()->activeBranchId() ?? 0)->orderBy('name')->get(self::FIELDS);
+        $actor = request()->user();
+
+        // Super admin hanya mengurus akun manager
+        return User::when(
+            $actor->role === 'super_admin',
+            fn ($q) => $q->where('role', 'manager'),
+            fn ($q) => $q->where('branch_id', $actor->branch_id ?? 0),
+        )->orderBy('name')->get(self::FIELDS);
     }
 
     public function store(Request $request)
@@ -30,12 +37,17 @@ class UserController extends Controller
     {
         $actor = $request->user();
         $isSuper = $actor->role === 'super_admin';
-        $branch = $actor->activeBranchId();
-        abort_unless($branch, 422, 'Pilih cabang dulu.');
-        abort_if($user->exists && $user->branch_id !== $branch, 404);
+        $branch = $actor->branch_id;
+        if ($isSuper) {
+            abort_if($user->exists && $user->role !== 'manager', 404);
+            $branch = (int) $request->validate(['branch_id' => ['required', 'exists:branches,id']])['branch_id'];
+        } else {
+            abort_unless($branch, 403, 'Akses ditolak.');
+            abort_if($user->exists && $user->branch_id !== $branch, 404);
+        }
         // Akun manager hanya diatur super admin (manager boleh mengubah datanya sendiri)
         abort_if(! $isSuper && $user->exists && $user->role === 'manager' && ! $user->is($actor), 403, 'Akses ditolak.');
-        $roles = $isSuper ? 'manager,kasir,kepala_gudang' : ($user->is($actor) ? 'manager' : 'kasir,kepala_gudang');
+        $roles = $isSuper ? 'manager' : ($user->is($actor) ? 'manager' : 'kasir,kepala_gudang');
 
         $data = $request->validate([
             'name' => ['required', 'string', 'max:255'],
@@ -55,10 +67,11 @@ class UserController extends Controller
             unset($data['password']);
         }
 
+        $moved = $user->exists && $user->branch_id !== $branch;
         $user->forceFill($data + ['branch_id' => $branch])->save();
 
         // Sesi lama diputus jika akun dinonaktifkan atau password diganti
-        if (! $user->is($request->user()) && (! $data['is_active'] || isset($data['password']))) {
+        if (! $user->is($request->user()) && (! $data['is_active'] || isset($data['password']) || $moved)) {
             $user->tokens()->delete();
         }
 

@@ -41,20 +41,17 @@ class User extends Authenticatable
         });
     }
 
-    // Super admin memilih cabang lewat header; pengguna lain terkunci di cabangnya
+    // Super admin tidak terikat cabang, sehingga tidak bisa membuka data cabang mana pun
     public function activeBranchId(): ?int
     {
-        if ($this->role !== 'super_admin') {
-            return $this->branch_id;
-        }
-        $id = (int) request()->header('X-Branch-Id');
-
-        return $id && Branch::whereKey($id)->exists() ? $id : null;
+        return $this->role === 'super_admin' ? null : $this->branch_id;
     }
 
     public function profile(): array
     {
+        $branch = Branch::with('cooperative')->find($this->branch_id);
+
         return $this->only('id', 'name', 'email', 'role', 'branch_id')
-            + ['branch' => Branch::find($this->branch_id)?->name];
+            + ['branch' => $branch?->name, 'cooperative' => $branch?->cooperative?->name];
     }
 }
