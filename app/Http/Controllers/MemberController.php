@@ -10,7 +10,7 @@ class MemberController extends Controller
 {
     public function index()
     {
-        return Member::orderBy('name')->get();
+        return Member::select('*')->withDebt()->orderBy('name')->get();
     }
 
     public function store(Request $request)

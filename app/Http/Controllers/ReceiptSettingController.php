@@ -23,7 +23,7 @@ class ReceiptSettingController extends Controller
         $data = $request->validate([
             'header' => ['nullable', 'string', 'max:500'],
             'footer' => ['nullable', 'string', 'max:500'],
-            'paper_width' => ['required', 'in:58,80'],
+            'paper_width' => ['required', 'in:58,76,80,100,148,210'],
         ]);
         $data['header'] ??= '';
         $data['footer'] ??= '';

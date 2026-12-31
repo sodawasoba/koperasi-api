@@ -8,7 +8,7 @@ class Sale extends Model
 {
     use BelongsToBranch;
 
-    protected $fillable = ['invoice_no', 'member_id', 'user_id', 'total', 'total_cost', 'paid'];
+    protected $fillable = ['invoice_no', 'member_id', 'user_id', 'total', 'total_cost', 'paid', 'due_date'];
 
     public function allocations()
     {

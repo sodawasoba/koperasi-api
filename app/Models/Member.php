@@ -8,6 +8,13 @@ class Member extends Model
 {
     use BelongsToBranch;
 
+    // Menambahkan kolom "debt": total kekurangan bayar anggota
+    public function scopeWithDebt($query)
+    {
+        return $query->addSelect(['debt' => Sale::selectRaw('coalesce(sum(total - paid), 0)')
+            ->whereColumn('member_id', 'members.id')->whereColumn('paid', '<', 'total')]);
+    }
+
     protected $fillable = ['code', 'name', 'nik', 'phone', 'address', 'email', 'is_active'];
 
     protected $hidden = ['nik', 'nik_hash'];

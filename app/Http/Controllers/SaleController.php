@@ -13,7 +13,7 @@ class SaleController extends Controller
     public function options()
     {
         return [
-            'members' => Member::where('is_active', true)->orderBy('name')->get(['id', 'code', 'name']),
+            'members' => Member::where('is_active', true)->select('id', 'code', 'name')->withDebt()->orderBy('name')->get(),
             'products' => Product::with('units')->where('sell_price', '>', 0)->where('stock', '>', 0)->orderBy('name')->orderBy('brand')->get(['id', 'name', 'brand', 'unit', 'stock', 'sell_price']),
         ];
     }
@@ -22,7 +22,9 @@ class SaleController extends Controller
     {
         $data = $request->validate([
             'member_id' => ['required', \Illuminate\Validation\Rule::exists('members', 'id')->where('branch_id', $request->user()->activeBranchId())],
-            'paid' => ['nullable', 'numeric', 'min:0'],
+            'paid' => ['nullable', 'numeric', 'min:0', 'required_if_accepted:credit'],
+            'credit' => ['sometimes', 'boolean'],
+            'due_date' => ['nullable', 'date_format:Y-m-d'],
             'items' => ['required', 'array', 'min:1'],
             'items.*.product_id' => ['required', 'distinct', \Illuminate\Validation\Rule::exists('products', 'id')->where('branch_id', $request->user()->activeBranchId())],
             'items.*.unit' => ['nullable', 'string', 'max:20'],
@@ -69,11 +71,12 @@ class SaleController extends Controller
             }
 
             $paid = (float) ($data['paid'] ?? $total);
-            if ($paid < round($total, 2)) {
+            $short = $paid < round($total, 2);
+            if ($short && empty($data['credit'])) {
                 throw ValidationException::withMessages(['paid' => 'Uang bayar kurang dari total.']);
             }
 
-            $sale->update(['total' => $total, 'total_cost' => $cost, 'paid' => $paid]);
+            $sale->update(['total' => $total, 'total_cost' => $cost, 'paid' => $paid, 'due_date' => $short ? ($data['due_date'] ?? null) : null]);
 
             return $sale;
         });
@@ -108,6 +111,74 @@ class SaleController extends Controller
         ];
     }
 
+    // Riwayat hari ini (WIB). Kasir hanya melihat miliknya; HPP tidak pernah dikirim
+    public function today(Request $request)
+    {
+        $user = $request->user();
+        $start = now('Asia/Jakarta')->startOfDay()->setTimezone(config('app.timezone'));
+        $own = fn ($q) => $q->when($user->role === 'kasir', fn ($q) => $q->where('user_id', $user->id));
+
+        $sales = $own(Sale::query())->where('created_at', '>=', $start)->latest('id')->get();
+        $later = DB::table('sale_payments')->whereIn('sale_id', $sales->pluck('id'))
+            ->selectRaw('sale_id, sum(amount) as total')->groupBy('sale_id')->pluck('total', 'sale_id');
+        // Cicilan yang diterima hari ini, dibatasi ke cabang lewat daftar penjualan cabang
+        $installments = (float) $own(DB::table('sale_payments')->where('created_at', '>=', $start))
+            ->whereIn('sale_id', Sale::pluck('id'))->sum('amount');
+        // Uang yang diterima saat transaksi, tanpa kembalian dan tanpa cicilan susulan
+        $cash = $sales->sum(fn ($s) => min((float) $s->paid, (float) $s->total) - (float) ($later[$s->id] ?? 0));
+
+        return [
+            'summary' => [
+                'count' => $sales->count(),
+                'total' => (float) $sales->sum('total'),
+                'cash' => $cash,
+                'installments' => $installments,
+                'debt' => (float) $sales->sum(fn ($s) => max(0, $s->total - $s->paid)),
+            ],
+            'sales' => $sales->map(fn ($s) => [
+                'id' => $s->id, 'invoice_no' => $s->invoice_no, 'time' => $s->created_at->toIso8601String(),
+                'member' => Member::find($s->member_id)?->name,
+                'cashier' => DB::table('users')->where('id', $s->user_id)->value('name'),
+                'total' => (float) $s->total, 'paid' => (float) $s->paid,
+            ]),
+        ];
+    }
+
+    // Daftar kekurangan bayar, yang jatuh temponya paling dekat di atas
+    public function debts()
+    {
+        return Sale::whereColumn('paid', '<', 'total')
+            ->orderByRaw('due_date is null')->orderBy('due_date')->orderBy('id')->get()
+            ->map(function ($s) {
+                $member = Member::find($s->member_id);
+
+                return [
+                    'id' => $s->id, 'invoice_no' => $s->invoice_no, 'date' => $s->created_at->toIso8601String(),
+                    'member' => $member?->name, 'code' => $member?->code, 'phone' => $member?->phone,
+                    'total' => (float) $s->total, 'paid' => (float) $s->paid, 'due_date' => $s->due_date,
+                ];
+            });
+    }
+
+    public function pay(Request $request, Sale $sale)
+    {
+        $data = $request->validate(['amount' => ['required', 'numeric', 'gt:0']]);
+
+        DB::transaction(function () use ($data, $sale, $request) {
+            $sale = Sale::lockForUpdate()->findOrFail($sale->id);
+            if (round((float) $data['amount'], 2) > round((float) $sale->total - (float) $sale->paid, 2)) {
+                throw ValidationException::withMessages(['amount' => 'Jumlah melebihi sisa utang.']);
+            }
+            $sale->update(['paid' => (float) $sale->paid + (float) $data['amount']]);
+            DB::table('sale_payments')->insert([
+                'sale_id' => $sale->id, 'user_id' => $request->user()->id, 'amount' => $data['amount'],
+                'created_at' => now(), 'updated_at' => now(),
+            ]);
+        });
+
+        return response()->noContent();
+    }
+
     public function allocate(Request $request, Sale $sale)
     {
         $data = $request->validate([
@@ -119,6 +190,10 @@ class SaleController extends Controller
         DB::transaction(function () use ($data, $sale) {
             $sale = Sale::lockForUpdate()->findOrFail($sale->id);
             $profit = round((float) $sale->total - (float) $sale->total_cost, 2);
+
+            if ((float) $sale->paid < (float) $sale->total) {
+                throw ValidationException::withMessages(['allocations' => 'Keuntungan baru bisa dibagi setelah lunas.']);
+            }
 
             if (round(array_sum(array_column($data['allocations'], 'amount')), 2) > $profit) {
                 throw ValidationException::withMessages(['allocations' => 'Total pembagian melebihi keuntungan.']);

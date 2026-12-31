@@ -35,6 +35,7 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::middleware(RequireRole::class.':manager,kasir')->group(function () {
         Route::get('/sales/options', [SaleController::class, 'options']);
         Route::post('/sales', [SaleController::class, 'store']);
+        Route::get('/sales/today', [SaleController::class, 'today']);
         Route::get('/sales/{sale}/receipt', [SaleController::class, 'receipt']);
         Route::get('/receipt-settings', [ReceiptSettingController::class, 'show']);
     });
@@ -51,6 +52,8 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::post('/stock-ins', [StockInController::class, 'store']);
         Route::put('/receipt-settings', [ReceiptSettingController::class, 'update']);
         Route::get('/reports', ReportController::class);
+        Route::get('/debts', [SaleController::class, 'debts']);
+        Route::post('/sales/{sale}/payments', [SaleController::class, 'pay']);
         Route::get('/suppliers', [SupplierController::class, 'index']);
         Route::get('/suppliers/{supplier}', [SupplierController::class, 'show']);
         Route::put('/suppliers/{supplier}', [SupplierController::class, 'update']);
