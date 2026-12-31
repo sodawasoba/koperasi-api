@@ -49,7 +49,7 @@ class StockInController extends Controller
         return DB::transaction(function () use ($data, $request) {
             $product = ! empty($data['product_id'])
                 ? Product::lockForUpdate()->findOrFail($data['product_id'])
-                : Product::create(['sku' => 'BHN-'.strtoupper(Str::random(6)), 'name' => $data['name'], 'unit' => $data['unit']]);
+                : Product::create(['sku' => 'PRD-'.strtoupper(Str::random(6)), 'name' => $data['name'], 'unit' => $data['unit']]);
 
             $unit = $data['entry_unit'] ?? $product->unit;
             $factor = $product->factorOf($unit);
