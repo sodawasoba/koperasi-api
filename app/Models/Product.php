@@ -6,7 +6,7 @@ use Illuminate\Database\Eloquent\Model;
 
 class Product extends Model
 {
-    protected $fillable = ['sku', 'name', 'unit', 'avg_cost', 'sell_price', 'min_stock', 'is_active'];
+    protected $fillable = ['sku', 'name', 'brand', 'unit', 'avg_cost', 'sell_price', 'min_stock', 'is_active'];
 
     public function units()
     {

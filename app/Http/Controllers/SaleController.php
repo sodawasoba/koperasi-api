@@ -14,7 +14,7 @@ class SaleController extends Controller
     {
         return [
             'members' => Member::where('is_active', true)->orderBy('name')->get(['id', 'code', 'name']),
-            'products' => Product::with('units')->where('sell_price', '>', 0)->where('stock', '>', 0)->orderBy('name')->get(['id', 'name', 'unit', 'stock', 'sell_price']),
+            'products' => Product::with('units')->where('sell_price', '>', 0)->where('stock', '>', 0)->orderBy('name')->orderBy('brand')->get(['id', 'name', 'brand', 'unit', 'stock', 'sell_price']),
         ];
     }
 
@@ -90,7 +90,12 @@ class SaleController extends Controller
             'paid' => $sale->paid,
             'items' => DB::table('sale_items')->join('products', 'products.id', '=', 'sale_items.product_id')
                 ->where('sale_id', $sale->id)
-                ->get(['sale_items.id', 'products.name', 'unit_name', 'unit_qty', 'unit_price', 'subtotal']),
+                ->get(['sale_items.id', 'products.name', 'products.brand', 'unit_name', 'unit_qty', 'unit_price', 'subtotal'])
+                ->map(function ($item) {
+                    $item->name = trim("$item->name $item->brand");
+
+                    return $item;
+                }),
         ];
     }
 

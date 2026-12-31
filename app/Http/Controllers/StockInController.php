@@ -8,6 +8,7 @@ use App\Models\Supplier;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
+use Illuminate\Validation\Rule;
 
 class StockInController extends Controller
 {
@@ -16,11 +17,11 @@ class StockInController extends Controller
         return [
             'suppliers' => Supplier::where('is_active', true)->orderBy('name')->get(),
             'products' => Product::with('units')
-                ->select('id', 'name', 'unit', 'stock', 'avg_cost', 'sell_price')
+                ->select('id', 'name', 'brand', 'unit', 'stock', 'avg_cost', 'sell_price')
                 ->addSelect(['last_buy_price' => StockIn::select('buy_price')
                     ->whereColumn('product_id', 'products.id')->latest('id')->limit(1)])
-                ->orderBy('name')->get(),
-            'stock_ins' => StockIn::with('product:id,name,unit', 'supplier:id,name')->latest('id')->limit(100)->get(),
+                ->orderBy('name')->orderBy('brand')->get(),
+            'stock_ins' => StockIn::with('product:id,name,brand,unit', 'supplier:id,name')->latest('id')->limit(100)->get(),
         ];
     }
 
@@ -38,7 +39,8 @@ class StockInController extends Controller
         $data = $request->validate([
             'supplier_id' => ['required', 'exists:suppliers,id,is_active,1'],
             'product_id' => ['nullable', 'exists:products,id'],
-            'name' => ['required_without:product_id', 'nullable', 'string', 'max:255', 'unique:products,name'],
+            'name' => ['required_without:product_id', 'nullable', 'string', 'max:255', Rule::when(empty($request->product_id), Rule::unique('products')->where('brand', (string) $request->brand))],
+            'brand' => ['nullable', 'string', 'max:100'],
             'unit' => ['required_without:product_id', 'nullable', 'string', 'max:20'],
             'entry_unit' => ['nullable', 'string', 'max:20'],
             'qty' => ['required', 'numeric', 'gt:0', 'max:999999999'],
@@ -53,7 +55,7 @@ class StockInController extends Controller
         return DB::transaction(function () use ($data, $request) {
             $product = ! empty($data['product_id'])
                 ? Product::lockForUpdate()->findOrFail($data['product_id'])
-                : Product::create(['sku' => 'PRD-'.strtoupper(Str::random(6)), 'name' => $data['name'], 'unit' => $data['unit']]);
+                : Product::create(['sku' => 'PRD-'.strtoupper(Str::random(6)), 'name' => $data['name'], 'brand' => $data['brand'] ?? '', 'unit' => $data['unit']]);
 
             $unit = $data['entry_unit'] ?? $product->unit;
             $factor = $product->factorOf($unit);

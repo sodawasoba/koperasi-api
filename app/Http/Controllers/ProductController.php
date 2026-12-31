@@ -33,7 +33,8 @@ class ProductController extends Controller
 
         $data = $request->validate([
             'sku' => ['required', 'string', 'max:50', Rule::unique('products')->ignore($product->id)],
-            'name' => ['required', 'string', 'max:255'],
+            'name' => ['required', 'string', 'max:255', Rule::unique('products')->where('brand', (string) $request->brand)->ignore($product->id)],
+            'brand' => ['nullable', 'string', 'max:100'],
             'unit' => ['required', 'string', 'max:20'],
             'sell_price' => $money,
             'avg_cost' => $money,
@@ -42,6 +43,8 @@ class ProductController extends Controller
             'units.*.factor' => ['required', 'numeric', 'gt:0', 'max:999999999'],
             'units.*.sell_price' => $money,
         ]);
+
+        $data['brand'] = $data['brand'] ?? '';
 
         return DB::transaction(function () use ($data, $product) {
             if ($product->exists) {
