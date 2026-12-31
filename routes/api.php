@@ -17,6 +17,7 @@ Route::post('/login', [AuthController::class, 'login'])->middleware('throttle:5,
 Route::middleware('auth:sanctum')->group(function () {
     Route::get('/me', [AuthController::class, 'me']);
     Route::post('/logout', [AuthController::class, 'logout']);
+    Route::put('/password', [AuthController::class, 'password'])->middleware('throttle:5,1');
 
     Route::middleware(RequireRole::class.':manager,kasir')->group(function () {
         Route::get('/sales/options', [SaleController::class, 'options']);

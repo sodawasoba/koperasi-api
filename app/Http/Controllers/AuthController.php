@@ -33,6 +33,26 @@ class AuthController extends Controller
         return $request->user()->only('id', 'name', 'email', 'role');
     }
 
+    public function password(Request $request)
+    {
+        $data = $request->validate([
+            'current_password' => ['required', 'current_password'],
+            'password' => ['required', 'string', 'min:8', 'confirmed', 'different:current_password'],
+        ], [
+            'current_password.current_password' => 'Password lama salah.',
+            'password.min' => 'Password baru minimal 8 karakter.',
+            'password.confirmed' => 'Konfirmasi password tidak sama.',
+            'password.different' => 'Password baru harus berbeda dari password lama.',
+        ]);
+
+        $user = $request->user();
+        $user->forceFill(['password' => Hash::make($data['password'])])->save();
+        // Perangkat lain harus login ulang
+        $user->tokens()->whereKeyNot($user->currentAccessToken()->id)->delete();
+
+        return response()->noContent();
+    }
+
     public function logout(Request $request)
     {
         $request->user()->currentAccessToken()->delete();
