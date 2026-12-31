@@ -15,7 +15,11 @@ class StockInController extends Controller
     {
         return [
             'suppliers' => Supplier::where('is_active', true)->orderBy('name')->get(),
-            'products' => Product::with('units')->orderBy('name')->get(['id', 'name', 'unit']),
+            'products' => Product::with('units')
+                ->select('id', 'name', 'unit', 'stock', 'avg_cost', 'sell_price')
+                ->addSelect(['last_buy_price' => StockIn::select('buy_price')
+                    ->whereColumn('product_id', 'products.id')->latest('id')->limit(1)])
+                ->orderBy('name')->get(),
             'stock_ins' => StockIn::with('product:id,name,unit', 'supplier:id,name')->latest('id')->limit(100)->get(),
         ];
     }
