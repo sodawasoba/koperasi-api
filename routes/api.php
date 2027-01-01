@@ -23,6 +23,8 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::get('/branches', [\App\Http\Controllers\BranchController::class, 'index']);
         Route::post('/branches', [\App\Http\Controllers\BranchController::class, 'store']);
         Route::put('/branches/{branch}', [\App\Http\Controllers\BranchController::class, 'update']);
+        Route::get('/cooperatives', [\App\Http\Controllers\BranchController::class, 'cooperatives']);
+        Route::post('/cooperatives', [\App\Http\Controllers\BranchController::class, 'storeCooperative']);
         Route::put('/cooperatives/{cooperative}', [\App\Http\Controllers\BranchController::class, 'renameCooperative']);
     });
 

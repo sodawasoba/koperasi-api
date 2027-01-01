@@ -21,7 +21,9 @@ class BranchTest extends TestCase
     public function test_isolation(): void
     {
         Sanctum::actingAs($this->user('super_admin'));
-        $b = $this->postJson('/api/branches', ['cooperative' => 'Koperasi B', 'code' => 'B', 'name' => 'Cabang B'])->assertSuccessful()->json('id');
+        $coop = $this->postJson('/api/cooperatives', ['name' => 'Koperasi B'])->assertSuccessful()->json('id');
+        $this->assertDatabaseHas('branches', ['cooperative_id' => $coop, 'name' => 'Pusat']);
+        $b = $this->postJson('/api/branches', ['cooperative_id' => $coop, 'code' => 'B', 'name' => 'Cabang B'])->assertSuccessful()->json('id');
         $this->postJson('/api/suppliers', ['name' => 'X'])->assertForbidden();
         $this->getJson('/api/products', ['X-Branch-Id' => 1])->assertForbidden();
         $new = ['name' => 'Mgr', 'email' => 'mgr@x.id', 'password' => 'password123', 'role' => 'manager', 'is_active' => true];

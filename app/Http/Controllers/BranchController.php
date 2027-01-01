@@ -6,6 +6,7 @@ use App\Models\Branch;
 use App\Models\Cooperative;
 use App\Models\User;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 
 class BranchController extends Controller
@@ -32,6 +33,30 @@ class BranchController extends Controller
         return $branch;
     }
 
+    // Koperasi baru langsung punya cabang "Pusat" supaya bisa diberi manager
+    public function storeCooperative(Request $request)
+    {
+        $data = $request->validate([
+            'name' => ['required', 'string', 'max:255', Rule::unique('cooperatives')],
+            'address' => ['nullable', 'string', 'max:500'],
+        ]);
+
+        return DB::transaction(function () use ($data) {
+            $cooperative = Cooperative::create(['name' => trim($data['name'])]);
+            Branch::create([
+                'cooperative_id' => $cooperative->id, 'code' => "K{$cooperative->id}-PUSAT",
+                'name' => 'Pusat', 'address' => $data['address'] ?? null,
+            ]);
+
+            return $cooperative;
+        });
+    }
+
+    public function cooperatives()
+    {
+        return Cooperative::orderBy('name')->get();
+    }
+
     public function renameCooperative(Request $request, Cooperative $cooperative)
     {
         $cooperative->update($request->validate([
@@ -44,16 +69,12 @@ class BranchController extends Controller
     private function rules(Request $request, ?Branch $branch = null): array
     {
         $data = $request->validate([
-            'cooperative' => ['required', 'string', 'max:255'],
+            'cooperative_id' => ['required', 'exists:cooperatives,id'],
             'code' => ['required', 'string', 'max:20', Rule::unique('branches')->ignore($branch?->id)],
             'name' => ['required', 'string', 'max:255'],
             'address' => ['nullable', 'string', 'max:500'],
             'is_active' => ['sometimes', 'boolean'],
         ]);
-        // Nama koperasi baru otomatis dibuat
-        $data['cooperative_id'] = Cooperative::firstOrCreate(['name' => trim($data['cooperative'])])->id;
-        unset($data['cooperative']);
-
         return $data;
     }
 }
