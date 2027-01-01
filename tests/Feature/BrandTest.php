@@ -27,6 +27,14 @@ class BrandTest extends TestCase
         $gula = Product::where('name', 'Gula')->first();
         $this->assertEquals(2000, $gula->stock);
         $this->assertEquals(12000, $gula->avg_cost);
+        $semen = ['name' => 'Semen', 'unit' => 'ton', 'qty' => 10, 'buy_price' => 1000000, 'new_sell_price' => 1200000] + $in;
+        $this->postJson('/api/stock-ins', $semen)->assertSuccessful();
+        $sm = Product::where('name', 'Semen')->first();
+        $this->postJson("/api/products/$sm->id/split", ['unit' => 'kg', 'factor' => 1000, 'sell_price' => 1300])->assertNoContent();
+        $sm->refresh();
+        $this->assertEquals(10000, $sm->stock);
+        $this->assertEquals(1000, $sm->avg_cost);
+        $this->assertEquals(1000, $sm->factorOf('ton'));
         $p = Product::where('brand', 'B')->first();
         $m = Member::forceCreate(['code' => 'M1', 'nik' => '1', 'name' => 'M']);
         $sale = $this->postJson('/api/sales', ['member_id' => $m->id, 'items' => [['product_id' => $p->id, 'qty' => 2]]])->assertSuccessful();

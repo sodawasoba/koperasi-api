@@ -64,4 +64,46 @@ class ProductController extends Controller
             return $product->load('units');
         });
     }
+
+    // Satuan dasar diganti ke satuan yang lebih kecil (ton -> kg); semua angka lama dikonversi
+    public function split(Request $request, Product $product)
+    {
+        $data = $request->validate([
+            'unit' => ['required', 'string', 'max:20'],
+            'factor' => ['required', 'numeric', 'gt:1', 'max:1000000'],
+            'sell_price' => ['required', 'numeric', 'gt:0', 'max:999999999999'],
+        ]);
+
+        DB::transaction(function () use ($data, $product) {
+            $p = Product::lockForUpdate()->findOrFail($product->id);
+            $old = $p->unit;
+            $n = (float) $data['factor'];
+            abort_if($data['unit'] === $old || $p->units()->where('name', $data['unit'])->exists(), 422, 'Satuan itu sudah dipakai produk ini.');
+
+            foreach ($p->units()->get() as $u) {
+                $u->update(['factor' => $u->factor * $n]);
+            }
+            if ((float) $p->sell_price > 0) {
+                $p->units()->create(['name' => $old, 'factor' => $n, 'sell_price' => $p->sell_price]);
+            } else {
+                $p->units()->create(['name' => $old, 'factor' => $n, 'sell_price' => $data['sell_price'] * $n]);
+            }
+
+            // $n sudah divalidasi sebagai angka, aman dipakai di ekspresi
+            DB::table('stock_ins')->where('product_id', $p->id)
+                ->update(['qty' => DB::raw("qty * $n"), 'buy_price' => DB::raw("buy_price / $n")]);
+            DB::table('stock_movements')->where('product_id', $p->id)
+                ->update(['qty' => DB::raw("qty * $n"), 'stock_after' => DB::raw("stock_after * $n")]);
+            DB::table('sale_items')->where('product_id', $p->id)->update([
+                'qty' => DB::raw("qty * $n"), 'cost_price' => DB::raw("cost_price / $n"),
+                'sell_price' => DB::raw("sell_price / $n"), 'margin' => DB::raw("margin / $n"),
+            ]);
+            DB::table('products')->where('id', $p->id)->update([
+                'unit' => $data['unit'], 'stock' => DB::raw("stock * $n"), 'min_stock' => DB::raw("min_stock * $n"),
+                'avg_cost' => round($p->avg_cost / $n, 2), 'sell_price' => $data['sell_price'], 'updated_at' => now(),
+            ]);
+        });
+
+        return response()->noContent();
+    }
 }
