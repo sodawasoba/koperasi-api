@@ -47,6 +47,7 @@ class StockInController extends Controller
             'buy_price' => ['required', 'numeric', 'gt:0', 'max:999999999999'],
             'new_sell_price' => ['nullable', 'numeric', 'gt:0', 'max:999999999999'],
             'date' => ['required', 'date'],
+            'invoice_no' => ['nullable', 'string', 'max:50'],
             // Produk baru yang dibeli dalam satuan besar, misalnya ton, dan dijual juga per kg
             'big_unit' => ['nullable', 'array', 'prohibits:product_id'],
             'big_unit.name' => ['required_with:big_unit', 'string', 'max:20', 'different:unit'],
@@ -62,6 +63,8 @@ class StockInController extends Controller
             $product = ! empty($data['product_id'])
                 ? Product::lockForUpdate()->findOrFail($data['product_id'])
                 : Product::create(['sku' => 'PRD-'.strtoupper(Str::random(6)), 'name' => $data['name'], 'brand' => $data['brand'] ?? '', 'unit' => $data['unit']]);
+
+            \App\Support\SupplierInvoice::ensureNew($data['invoice_no'] ?? null, (int) $data['supplier_id'], $product->name, (string) $product->brand);
 
             if (! empty($data['big_unit'])) {
                 $product->units()->create($data['big_unit']);
@@ -85,7 +88,7 @@ class StockInController extends Controller
             $product->save();
 
             $stockIn = StockIn::create([
-                ...collect($data)->only('supplier_id', 'date')->all(),
+                ...collect($data)->only('supplier_id', 'date', 'invoice_no')->all(),
                 'qty' => $qty,
                 'buy_price' => round($value / $qty, 2),
                 'product_id' => $product->id,

@@ -8,7 +8,7 @@ class StockIn extends Model
 {
     use BelongsToBranch;
 
-    protected $fillable = ['product_id', 'supplier_id', 'user_id', 'qty', 'buy_price', 'date'];
+    protected $fillable = ['invoice_no', 'product_id', 'supplier_id', 'user_id', 'qty', 'buy_price', 'date'];
 
     public function product()
     {

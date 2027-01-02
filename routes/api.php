@@ -34,6 +34,12 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::put('/users/{user}', [UserController::class, 'update']);
     });
 
+    Route::middleware(RequireRole::class.':manager,kepala_gudang')->group(function () {
+        Route::get('/warehouse/stock', [\App\Http\Controllers\WarehouseController::class, 'stock']);
+        Route::get('/warehouse/receipts', [\App\Http\Controllers\WarehouseController::class, 'index']);
+        Route::post('/warehouse/receipts', [\App\Http\Controllers\WarehouseController::class, 'store']);
+    });
+
     Route::middleware(RequireRole::class.':manager,kasir')->group(function () {
         Route::get('/sales/options', [SaleController::class, 'options']);
         Route::post('/sales', [SaleController::class, 'store']);
@@ -51,6 +57,8 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::post('/members', [MemberController::class, 'store']);
         Route::get('/members/{member}/sales', [SaleController::class, 'member']);
         Route::put('/sales/{sale}/allocations', [SaleController::class, 'allocate']);
+        Route::post('/warehouse/receipts/{receipt}/price', [\App\Http\Controllers\WarehouseController::class, 'price']);
+        Route::delete('/warehouse/receipts/{receipt}', [\App\Http\Controllers\WarehouseController::class, 'destroy']);
         Route::get('/stock-ins', [StockInController::class, 'index']);
         Route::post('/stock-ins', [StockInController::class, 'store']);
         Route::put('/receipt-settings', [ReceiptSettingController::class, 'update']);
