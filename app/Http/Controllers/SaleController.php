@@ -105,7 +105,7 @@ class SaleController extends Controller
     public function member(Member $member)
     {
         return [
-            'types' => AllocationType::orderBy('id')->get(['id', 'name']),
+            'types' => AllocationType::forBranch(request()->user()->activeBranchId())->orderBy('id')->get(['id', 'name', 'is_active']),
             'savings' => DB::table('member_savings')->where('member_id', $member->id)->sum('amount'),
             'sales' => Sale::with('allocations')->where('member_id', $member->id)->latest('id')->get(),
         ];
@@ -183,7 +183,8 @@ class SaleController extends Controller
     {
         $data = $request->validate([
             'allocations' => ['required', 'array'],
-            'allocations.*.allocation_type_id' => ['required', 'distinct', 'exists:allocation_types,id'],
+            'allocations.*.allocation_type_id' => ['required', 'distinct', \Illuminate\Validation\Rule::exists('allocation_types', 'id')->where(
+                fn ($q) => $q->where(fn ($q) => $q->whereNull('branch_id')->orWhere('branch_id', $request->user()->activeBranchId())))],
             'allocations.*.amount' => ['required', 'numeric', 'min:0'],
         ]);
 

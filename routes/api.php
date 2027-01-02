@@ -59,6 +59,9 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::put('/sales/{sale}/allocations', [SaleController::class, 'allocate']);
         Route::post('/warehouse/receipts/{receipt}/price', [\App\Http\Controllers\WarehouseController::class, 'price']);
         Route::delete('/warehouse/receipts/{receipt}', [\App\Http\Controllers\WarehouseController::class, 'destroy']);
+        Route::get('/allocation-types', [\App\Http\Controllers\AllocationTypeController::class, 'index']);
+        Route::post('/allocation-types', [\App\Http\Controllers\AllocationTypeController::class, 'store']);
+        Route::put('/allocation-types/{type}', [\App\Http\Controllers\AllocationTypeController::class, 'update']);
         Route::get('/stock-ins', [StockInController::class, 'index']);
         Route::post('/stock-ins', [StockInController::class, 'store']);
         Route::put('/receipt-settings', [ReceiptSettingController::class, 'update']);

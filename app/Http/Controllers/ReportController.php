@@ -47,7 +47,9 @@ class ReportController extends Controller
             'from' => $from->toDateString(),
             'to' => $to->toDateString(),
             'summary' => $sum($sales),
-            'allocations' => AllocationType::orderBy('id')->get()->map(fn ($t) => [
+            'allocations' => AllocationType::forBranch($request->user()->activeBranchId())->orderBy('id')->get()
+                ->filter(fn ($t) => $t->is_active || $allocations->where('allocation_type_id', $t->id)->sum('amount') > 0)
+                ->values()->map(fn ($t) => [
                 'name' => $t->name,
                 'amount' => round($allocations->where('allocation_type_id', $t->id)->sum('amount'), 2),
             ]),
